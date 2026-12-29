@@ -9,9 +9,11 @@ HEX      = ${NAME}.hex
 
 CC       = avr-gcc
 OBJCOPY  = avr-objcopy
-CFLAGS   = -Os -mmcu=${DEVICE} -DF_CPU=${F_CPU}
 
-SRCS = main.c uart.c i2c.c timer.c
+CFLAGS   = -Os -mmcu=${DEVICE} -DF_CPU=${F_CPU}
+# CFLAGS   = -Os -mmcu=${DEVICE} -DF_CPU=${F_CPU} -DDEBUG=1
+
+SRCS = main.c uart.c timer.c eeprom.c utils.c
 
 OBJS = $(SRCS:.c=.o)
 

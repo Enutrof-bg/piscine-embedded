@@ -1,8 +1,24 @@
 #include "main.h"
 
+
+__attribute__((signal))
+void TIMER1_COMPA_vect() {
+
+}
+
+/*
+Moreover, when the measurement frequency is too
+high, the temperature of the sensor itself will rise,
+which will affect the measurement accuracy. In order
+to make its temperature rise below 0.1,
+the activation time of AHT20 should not exceed 10% of
+the measurement time -
+it is recommended to measure data every 2 seconds
+*/
+
 void setup_timer() {
 
-	OCR1A = (F_CPU / 1024UL / 50UL) - 1; //0.02SEC POUR QUE TCNT1 REACH OCR1A
+	OCR1A = (F_CPU / 1024UL * 2UL) - 1; //2SEC POUR QUE TCNT1 REACH OCR1A
 	TCNT1 = 0;
 
 	// PAGE 142 SECTION 16.11.2
@@ -19,4 +35,5 @@ void setup_timer() {
 	Timer/Counter1 Output Compare A Match interrupt is enabled. The corresponding Interrupt Vector (see
 	“Interrupts” on page 66) is executed when the OCF1A Flag, located in TIFR1, is set
 	*/
+	SREG |= (1 << SREG_I); //DATASHEET PAGE 20 SECTION 7.3.1
 }

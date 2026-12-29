@@ -3,54 +3,28 @@
 #define UART_BAUDRATE 115200
 #define MYUBRR ((F_CPU/(8UL*UART_BAUDRATE))-1)
 
-#define BUFFER_SIZE 7
-#define MODE_INPUT 1
+// UBRR (USART BAUD RATE USAGE)
+// UBRR = (F_CPU / (8 * BAUD)) - 1
+// UBRR = ((16.000.000 / (8 * 115200))) -1 ~= 16.36 = 16
 
-void ft_rgb_led(uint8_t index);
+// Error% = ((Real Speed / Target Speed) - 1) * 100
+// Error% = ((F_CPU / (8 * (UBRR+1) * BAUD_RATE) - 1) * 100
+// Error% = ((16000000 / (8 * (16+1) * 115200) -1) * 100 ~= 2.12%
 
-void init_rgb();
-void set_rgb(uint8_t r, uint8_t g, uint8_t b);
-void wheel(uint8_t pos);
+void uart_printstr(const char *str);
+void uart_tx(unsigned char data);
+char uart_rx(void);
 
-void set_rgb(uint8_t r, uint8_t g, uint8_t b) {
-	OCR0B = r;
-	OCR0A = g;
-	OCR2B = b;
-}
-
-void init_rgb() {
-
-	// DATASHEET PAGE 113
-	TCNT0 = 0;
-
-	TCCR0A |= (1 << WGM01) | (1 << WGM00); //MODE 3  // TOP 0xFF
-
-	TCCR0B |= (1 << CS02); //prescaler 256
-
-	//red
-	OCR0B = (256 * 0.01); // DUTY CYCLE DE PD5 RED
-	TCCR0A |= (1 << COM0B1) | (0 << COM0B0); //handle red PD5   // OC0B
-
-	//green
-	OCR0A = (255 * 0.01); //DUTY CYCLE DE PD6 GREEN
-	TCCR0A |= (1 << COM0A1) | (0 << COM0A0); //handle green PD6  // OC0A
-
-
-	//DATASHEET PAGE 163
-	//blue
-	TCNT2 = 0;
-	TCCR2A |= (1 << WGM21) | (1 << WGM20); // MODE 3 // TOP:0xFF
-
-	TCCR2B |= (1 << CS22) | (1 << CS21); // PRESCALER 256
-
-	OCR2B = (255 * 0.01);  //DUTY CYCLE DE PD6 GREEN
-	TCCR2A |= (1 << COM2B1); // handle blue PD3 // OC2B
-}
-
-void ft_init_led(void) {
-	DDRD |= (1 << DDD3); //blue
-	DDRD |= (1 << DDD5); //red
-	DDRD |= (1 << DDD6); //green	
+void USART_RX_vect() {
+	char c = uart_rx();
+	if (c == '\r')
+		uart_tx('\n');
+	else if (c >= 'a' && c <= 'z')
+		c -= 32;
+	else if (c >= 'A' && c <= 'Z')
+		c += 32;
+	uart_tx(c);
+	SREG |= (1 << 7);
 }
 
 void uart_init(unsigned int ubrr) {
@@ -67,12 +41,12 @@ void uart_init(unsigned int ubrr) {
 	// DATASHEET PAGE 200
 	//mode double speed
 
+
 	
 	UCSR0B |= (1 << RXEN0) | (1 << TXEN0);
 	//enable receiver transmitter
 		// RXENO : Receiver enable : Listen on pin RX
 		// TXENO : Transmitter enable : Speak on pin RX
-
 
 
 	// 115200 8N1
@@ -85,6 +59,14 @@ void uart_init(unsigned int ubrr) {
 			// UCSZ01 and UCSZ00 set to 1
 			// set char size to 8
 
+	UCSR0B |= (1 << RXCIE0);
+	/* Bit 7 – RXCIEn: RX Complete Interrupt Enable n
+	Writing this bit to one enables interrupt on the RXCn Flag. A USART Receive Complete interrupt will be
+	generated only if the RXCIEn bit is written to one, the Global Interrupt Flag in SREG is written to one and the
+	RXCn bit in UCSRnA is set*/
+
+
+	SREG |= (1 << SREG_I);
 }
 
 void uart_tx(unsigned char data) {
@@ -94,10 +76,12 @@ void uart_tx(unsigned char data) {
 	{
 	}
 
+
 	
 	UDR0 = data;
 	//Put data into buffer, send this data
 	//DATASHEET PAGE 200 SECTION 20.11
+
 
 }
 
@@ -119,120 +103,15 @@ char uart_rx(void) {
 	return UDR0;
 }
 
-void ft_get_input(char *value, int mode) {
-	char input = 0;
-	int index = 0;
-
-	while ((input = uart_rx()) != '\r' && index < BUFFER_SIZE)
-	{
-		//read input
-		if ((input == '\b' || input == 0x7F) && index > 0) {
-			uart_printstr("\b \b");
-
-			value[index] = '\0';
-			if (index > 0) {
-				index--;
-			}
-			continue;
-		} else if (input == '\b' || input == 0x7F) {
-			continue; 
-		}
-		else {
-			if (input >= 'a' && input <= 'z')
-				input -= 32;
-			value[index] = input;
-			index++;
-			value[index] = '\0';
-		}
-
-
-		//write to screen
-		if (input >= 'a' && input <= 'z')
-			uart_tx(input - 32);
-		else
-			uart_tx(input);
-	}
-	uart_printstr("\r\n");
-}
-
-bool ft_compare(char c, char *str1) {
-	while (*str1 != '\0') {
-		if (c == *str1) {
-			return (true);
-		}
-		str1++;
-	}
-	return (false);
-}
-
-bool ft_check_format(char *value) {
-	uint8_t index = 1;
-	char hex[] = "0123456789ABCDEF";
-	
-	if (value[0] != '#')
-		return false;
-
-	while (value[index] && index < BUFFER_SIZE) {
-		if (ft_compare(value[index], hex) == false)
-			return false;
-		index++;
-	}
-	if (index != 7)
-		return false;
-	return true;
-}
-
-uint8_t ft_get_hexa(char c) {
-	char hex[16] = "0123456789ABCDEF";
-	uint8_t i = 0;
-	while (hex[i])
-	{
-		if (hex[i] == c)
-			break;
-		i++;
-	}
-	return i;
-}
-
-void ft_change_rgb(char *rgb) {
-	uint8_t r = (ft_get_hexa(rgb[1]) * 16 + ft_get_hexa(rgb[2]));
-	uint8_t g = (ft_get_hexa(rgb[3]) * 16 + ft_get_hexa(rgb[4]));
-	uint8_t b = (ft_get_hexa(rgb[5]) * 16 + ft_get_hexa(rgb[6]));
-
-	set_rgb(r, g ,b);
-}
-
-void ft_rgb(void) {
-	char rgb[BUFFER_SIZE];
-	bool isRGBformat = true;
-
-	uart_printstr("Enter RGB value (#RRGGBB format):");
-	ft_get_input(rgb, MODE_INPUT);
-
-	isRGBformat = ft_check_format(rgb);
-	if (isRGBformat) {
-		uart_printstr("Nice color choice ! 🌴😎 \r\n");
-		uart_printstr(rgb);
-		uart_printstr("\r\n");
-		ft_change_rgb(rgb);
-	}
-	else {
-		uart_printstr("WRONG FORMAT (#RRGGBB) 😡😡😡\r\n");
-	}
-}
-
 
 int main() {
-	ft_init_led();
-	init_rgb();
 	uart_init(MYUBRR);
-
-	while(1)
+	while (1) 
 	{
-		ft_rgb();
 	}
-
 }
+
+// UCRSnA (Control and Status Register)
 
 	/*
 	DATASHEET PAGE 201
@@ -241,8 +120,6 @@ int main() {
 		Writing this bit to one will reduce the divisor of the baud rate divider from 16 to 8 effectively doubling the transfer
 		rate for asynchronous communication.
 	*/
-
-	
 
 	/*
 	DATASHEET PAGE 202
@@ -265,6 +142,7 @@ int main() {
 		The UCSZn1:0 bits combined with the UCSZn2 bit in UCSRnB sets the number of data bits (Character SiZe) in
 		a frame the Receiver and Transmitter use
 	*/
+
 
 	/*
 	DATASHEET PAGE 200

@@ -9,35 +9,26 @@ HEX      = ${NAME}.hex
 
 CC       = avr-gcc
 OBJCOPY  = avr-objcopy
-
 CFLAGS   = -Os -mmcu=${DEVICE} -DF_CPU=${F_CPU}
-# CFLAGS   = -Os -mmcu=${DEVICE} -DF_CPU=${F_CPU} -DDEBUG=1
-
-SRCS = main.c uart.c timer.c eeprom.c utils.c
-
-OBJS = $(SRCS:.c=.o)
-
-%.o: %.c
-	${CC} ${CFLAGS} -c $< -o $@
 
 all: flash
 
 hex: ${HEX}
 
-${BIN}: ${OBJS}
-	${CC} ${CFLAGS} ${OBJS} -o ${BIN}
+${BIN}: main.c
+	${CC} ${CFLAGS} main.c -o ${BIN}
 
 ${HEX}: ${BIN}
-	${OBJCOPY} -O ihex ${BIN} ${HEX}
+	${OBJCOPY} -O ihex -R .eeprom ${BIN} ${HEX}
 
 flash: hex
 	avrdude -p ${DEVICE} -c arduino -P ${PORT} -b ${BAUDRATE} -v -U flash:w:${HEX}:i
 
 screen: flash
 	screen ${PORT} ${BAUDRATE}
-	
+
 clean:
-	rm -f ${BIN} ${HEX} ${OBJS}
+	rm -f ${BIN} ${HEX}
 
 fclean: clean
 

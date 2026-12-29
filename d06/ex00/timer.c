@@ -1,8 +1,17 @@
 #include "main.h"
 
+
+__attribute__((signal))
+void TIMER1_COMPA_vect() {
+	i2c_start();
+
+	i2c_stop();
+}
+
+
 void setup_timer() {
 
-	OCR1A = (F_CPU / 1024UL / 50UL) - 1; //0.02SEC POUR QUE TCNT1 REACH OCR1A
+	OCR1A = (F_CPU / 1024UL / 1UL) - 1; //1SEC POUR QUE TCNT1 REACH OCR1A
 	TCNT1 = 0;
 
 	// PAGE 142 SECTION 16.11.2

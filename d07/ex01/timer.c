@@ -3,7 +3,7 @@
 
 __attribute__((signal))
 void TIMER1_COMPA_vect() {
-
+	
 }
 
 /*
@@ -18,7 +18,7 @@ it is recommended to measure data every 2 seconds
 
 void setup_timer() {
 
-	OCR1A = (F_CPU / 1024UL * 2UL) - 1; //2SEC POUR QUE TCNT1 REACH OCR1A
+	OCR1A = (F_CPU / 1024UL * 1UL) - 1; //2SEC POUR QUE TCNT1 REACH OCR1A
 	TCNT1 = 0;
 
 	// PAGE 142 SECTION 16.11.2

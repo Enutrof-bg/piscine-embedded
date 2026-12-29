@@ -24,9 +24,6 @@ ${HEX}: ${BIN}
 flash: hex
 	avrdude -p ${DEVICE} -c arduino -P ${PORT} -b ${BAUDRATE} -v -U flash:w:${HEX}:i
 
-screen: flash
-	screen ${PORT} ${BAUDRATE}
-
 clean:
 	rm -f ${BIN} ${HEX}
 
